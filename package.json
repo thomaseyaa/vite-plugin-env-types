@@ -3,8 +3,20 @@
   "version": "0.1.1",
   "description": "Vite plugin that generates TypeScript type declarations from your .env files",
   "main": "dist/index.js",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsup src/index.ts --format cjs,esm --dts --clean",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -20,6 +32,7 @@
   "license": "MIT",
   "devDependencies": {
     "@types/node": "18.19.26",
+    "tsup": "8.0.2",
     "typescript": "5.4.3",
     "vitest": "1.4.0"
   }
