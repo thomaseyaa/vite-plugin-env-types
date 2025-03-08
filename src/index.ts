@@ -34,6 +34,22 @@ export function generateFromFile(envPath: string, outputPath: string, prefix: st
   return declaration;
 }
 
+/**
+ * Detects the major Vite version available in the current project.
+ * Returns null when no Vite installation can be resolved.
+ */
+export function detectViteMajor(cwd: string = process.cwd()): number | null {
+  try {
+    const pkgPath = require.resolve("vite/package.json", { paths: [cwd] });
+    const pkg = JSON.parse(readFileSync(pkgPath, "utf-8")) as { version?: string };
+    if (!pkg.version) return null;
+    const major = parseInt(pkg.version.split(".")[0], 10);
+    return Number.isFinite(major) ? major : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function envTypesPlugin(options: EnvTypesOptions = {}) {
   const { envFile = ".env", outputFile = "src/env.d.ts", prefix = "VITE_" } = options;
 

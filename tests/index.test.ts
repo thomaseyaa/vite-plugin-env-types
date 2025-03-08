@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseEnvKeys, generateTypeDeclaration } from "../src/index";
+import { parseEnvKeys, generateTypeDeclaration, detectViteMajor } from "../src/index";
 
 describe("parseEnvKeys", () => {
   it("extracts VITE_ prefixed keys", () => {
@@ -40,5 +40,18 @@ describe("generateTypeDeclaration", () => {
   it("handles empty keys", () => {
     const result = generateTypeDeclaration([]);
     expect(result).toContain("No VITE_ variables found");
+  });
+});
+
+describe("detectViteMajor", () => {
+  it("returns the installed vite major", () => {
+    const major = detectViteMajor();
+    expect(major).toBeTypeOf("number");
+    expect(major).toBeGreaterThanOrEqual(5);
+  });
+
+  it("returns null when vite cannot be resolved", () => {
+    const major = detectViteMajor("/nonexistent-path-for-vite-detection");
+    expect(major).toBeNull();
   });
 });
