@@ -7,6 +7,18 @@ export interface EnvTypesOptions {
   prefix?: string;
 }
 
+/**
+ * Minimal shape of Vite's ResolvedConfig that the plugin relies on.
+ * Mirrors the public fields exposed since Vite 5.
+ */
+export interface ResolvedViteConfigLike {
+  root: string;
+  mode?: string;
+  command?: "build" | "serve";
+  envDir?: string | false;
+  envPrefix?: string | string[];
+}
+
 export function parseEnvKeys(content: string, prefix: string = "VITE_"): string[] {
   return content
     .split("\n")
@@ -50,14 +62,29 @@ export function detectViteMajor(cwd: string = process.cwd()): number | null {
   }
 }
 
+function resolvePrefix(options: EnvTypesOptions, config: ResolvedViteConfigLike): string {
+  if (options.prefix) return options.prefix;
+  const envPrefix = config.envPrefix;
+  if (typeof envPrefix === "string") return envPrefix;
+  if (Array.isArray(envPrefix) && envPrefix.length > 0) return envPrefix[0];
+  return "VITE_";
+}
+
+function resolveEnvDir(config: ResolvedViteConfigLike): string {
+  if (typeof config.envDir === "string") return config.envDir;
+  return config.root;
+}
+
 export default function envTypesPlugin(options: EnvTypesOptions = {}) {
-  const { envFile = ".env", outputFile = "src/env.d.ts", prefix = "VITE_" } = options;
+  const { envFile = ".env", outputFile = "src/env.d.ts" } = options;
 
   return {
     name: "vite-plugin-env-types",
-    configResolved(config: { root: string }) {
-      const envPath = resolve(config.root, envFile);
+    configResolved(config: ResolvedViteConfigLike) {
+      const envDir = resolveEnvDir(config);
+      const envPath = resolve(envDir, envFile);
       const outPath = resolve(config.root, outputFile);
+      const prefix = resolvePrefix(options, config);
 
       if (existsSync(envPath)) {
         generateFromFile(envPath, outPath, prefix);
