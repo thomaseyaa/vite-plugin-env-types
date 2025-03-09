@@ -75,7 +75,16 @@ function resolveEnvDir(config: ResolvedViteConfigLike): string {
   return config.root;
 }
 
-export default function envTypesPlugin(options: EnvTypesOptions = {}) {
+export interface EnvTypesPlugin {
+  name: string;
+  configResolved: (config: ResolvedViteConfigLike) => void;
+}
+
+/**
+ * Factory used by the default export. Exposed for tests and for consumers
+ * that want to integrate the plugin into custom Vite-like pipelines.
+ */
+export function createEnvTypesPlugin(options: EnvTypesOptions = {}): EnvTypesPlugin {
   const { envFile = ".env", outputFile = "src/env.d.ts" } = options;
 
   return {
@@ -91,4 +100,8 @@ export default function envTypesPlugin(options: EnvTypesOptions = {}) {
       }
     },
   };
+}
+
+export default function envTypesPlugin(options: EnvTypesOptions = {}): EnvTypesPlugin {
+  return createEnvTypesPlugin(options);
 }
