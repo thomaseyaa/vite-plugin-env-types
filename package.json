@@ -31,7 +31,7 @@
   "author": "Thomas Eyaa",
   "license": "MIT",
   "peerDependencies": {
-    "vite": ">=5.0.0"
+    "vite": ">=5.0.0 <7.0.0"
   },
   "devDependencies": {
     "@types/node": "18.19.26",
