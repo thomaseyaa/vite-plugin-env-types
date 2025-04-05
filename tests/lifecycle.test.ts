@@ -57,4 +57,21 @@ describe("plugin lifecycle (Vite 5 shape)", () => {
     expect(declaration).toContain("readonly PUBLIC_X: string;");
     expect(declaration).not.toContain("VITE_Y");
   });
+
+  it("supports envPrefix as an array (Vite 6 normalization)", () => {
+    writeFileSync(join(workdir, ".env"), "PUBLIC_X=1\nVITE_Y=2\nNUXT_Z=3\n");
+    const plugin = createEnvTypesPlugin({ outputFile: "env.d.ts" });
+
+    plugin.configResolved({
+      root: workdir,
+      mode: "development",
+      command: "serve",
+      envPrefix: ["PUBLIC_", "VITE_"],
+    });
+
+    const declaration = readFileSync(join(workdir, "env.d.ts"), "utf-8");
+    expect(declaration).toContain("readonly PUBLIC_X: string;");
+    expect(declaration).toContain("readonly VITE_Y: string;");
+    expect(declaration).not.toContain("NUXT_Z");
+  });
 });

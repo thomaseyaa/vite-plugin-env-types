@@ -62,12 +62,26 @@ export function detectViteMajor(cwd: string = process.cwd()): number | null {
   }
 }
 
-function resolvePrefix(options: EnvTypesOptions, config: ResolvedViteConfigLike): string {
-  if (options.prefix) return options.prefix;
+/**
+ * Returns the list of env prefixes Vite would consider for the config.
+ * Vite 5 and Vite 6 differ in how they normalize `envPrefix` (string vs string[]),
+ * so we normalize to an array here.
+ */
+export function resolvePrefixList(options: EnvTypesOptions, config: ResolvedViteConfigLike): string[] {
+  if (options.prefix) return [options.prefix];
   const envPrefix = config.envPrefix;
-  if (typeof envPrefix === "string") return envPrefix;
-  if (Array.isArray(envPrefix) && envPrefix.length > 0) return envPrefix[0];
-  return "VITE_";
+  if (typeof envPrefix === "string") return [envPrefix];
+  if (Array.isArray(envPrefix) && envPrefix.length > 0) return [...envPrefix];
+  return ["VITE_"];
+}
+
+export function parseEnvKeysForPrefixes(content: string, prefixes: string[]): string[] {
+  return content
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"))
+    .map((line) => line.split("=")[0].trim())
+    .filter((key) => prefixes.some((p) => key.startsWith(p)));
 }
 
 function resolveEnvDir(config: ResolvedViteConfigLike): string {
@@ -93,11 +107,13 @@ export function createEnvTypesPlugin(options: EnvTypesOptions = {}): EnvTypesPlu
       const envDir = resolveEnvDir(config);
       const envPath = resolve(envDir, envFile);
       const outPath = resolve(config.root, outputFile);
-      const prefix = resolvePrefix(options, config);
+      const prefixes = resolvePrefixList(options, config);
 
-      if (existsSync(envPath)) {
-        generateFromFile(envPath, outPath, prefix);
-      }
+      if (!existsSync(envPath)) return;
+      const content = readFileSync(envPath, "utf-8");
+      const keys = parseEnvKeysForPrefixes(content, prefixes);
+      const declaration = generateTypeDeclaration(keys);
+      writeFileSync(outPath, declaration, "utf-8");
     },
   };
 }
