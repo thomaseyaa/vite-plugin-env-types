@@ -48,9 +48,33 @@ export function resolveEnvDir(config: ResolvedViteConfigLike): string {
   return config.root;
 }
 
+export interface DevServerLike {
+  watcher: {
+    add: (path: string) => void;
+    on: (event: "change", handler: (path: string) => void) => void;
+  };
+}
+
 export interface EnvTypesPlugin {
   name: string;
   configResolved: (config: ResolvedViteConfigLike) => void;
+  configureServer?: (server: DevServerLike) => void;
+}
+
+function emit(options: EnvTypesOptions, config: ResolvedViteConfigLike): string | null {
+  const envFile = options.envFile ?? ".env";
+  const outputFile = options.outputFile ?? "src/env.d.ts";
+  const envDir = resolveEnvDir(config);
+  const envPath = resolve(envDir, envFile);
+  const outPath = resolve(config.root, outputFile);
+  const prefixes = resolvePrefixList(options, config);
+
+  if (!existsSync(envPath)) return null;
+  const content = readFileSync(envPath, "utf-8");
+  const keys = parseEnvKeysForPrefixes(content, prefixes);
+  const declaration = generateTypeDeclaration(keys);
+  writeFileSync(outPath, declaration, "utf-8");
+  return envPath;
 }
 
 /**
@@ -58,21 +82,23 @@ export interface EnvTypesPlugin {
  * that want to integrate the plugin into custom Vite-like pipelines.
  */
 export function createEnvTypesPlugin(options: EnvTypesOptions = {}): EnvTypesPlugin {
-  const { envFile = ".env", outputFile = "src/env.d.ts" } = options;
+  let resolvedConfig: ResolvedViteConfigLike | null = null;
 
   return {
     name: "vite-plugin-env-types",
     configResolved(config: ResolvedViteConfigLike) {
-      const envDir = resolveEnvDir(config);
-      const envPath = resolve(envDir, envFile);
-      const outPath = resolve(config.root, outputFile);
-      const prefixes = resolvePrefixList(options, config);
-
-      if (!existsSync(envPath)) return;
-      const content = readFileSync(envPath, "utf-8");
-      const keys = parseEnvKeysForPrefixes(content, prefixes);
-      const declaration = generateTypeDeclaration(keys);
-      writeFileSync(outPath, declaration, "utf-8");
+      resolvedConfig = config;
+      emit(options, config);
+    },
+    configureServer(server: DevServerLike) {
+      if (!resolvedConfig) return;
+      const envPath = resolve(resolveEnvDir(resolvedConfig), options.envFile ?? ".env");
+      server.watcher.add(envPath);
+      server.watcher.on("change", (changed) => {
+        if (resolvedConfig && changed === envPath) {
+          emit(options, resolvedConfig);
+        }
+      });
     },
   };
 }

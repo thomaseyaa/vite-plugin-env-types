@@ -58,6 +58,33 @@ describe("plugin lifecycle (Vite 5 shape)", () => {
     expect(declaration).not.toContain("VITE_Y");
   });
 
+  it("regenerates declaration when env file changes on the dev server", () => {
+    writeFileSync(join(workdir, ".env"), "VITE_A=1\n");
+    const plugin = createEnvTypesPlugin({ outputFile: "env.d.ts" });
+
+    plugin.configResolved({
+      root: workdir,
+      mode: "development",
+      command: "serve",
+    });
+
+    let onChange: ((p: string) => void) | null = null;
+    const watcher = {
+      add: () => {},
+      on: (event: string, handler: (p: string) => void) => {
+        if (event === "change") onChange = handler;
+      },
+    };
+    plugin.configureServer?.({ watcher } as never);
+
+    writeFileSync(join(workdir, ".env"), "VITE_A=1\nVITE_B=2\n");
+    onChange?.(join(workdir, ".env"));
+
+    const declaration = readFileSync(join(workdir, "env.d.ts"), "utf-8");
+    expect(declaration).toContain("readonly VITE_A: string;");
+    expect(declaration).toContain("readonly VITE_B: string;");
+  });
+
   it("supports envPrefix as an array (Vite 6 normalization)", () => {
     writeFileSync(join(workdir, ".env"), "PUBLIC_X=1\nVITE_Y=2\nNUXT_Z=3\n");
     const plugin = createEnvTypesPlugin({ outputFile: "env.d.ts" });
