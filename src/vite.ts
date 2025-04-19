@@ -51,7 +51,7 @@ export function resolveEnvDir(config: ResolvedViteConfigLike): string {
 export interface DevServerLike {
   watcher: {
     add: (path: string) => void;
-    on: (event: "change", handler: (path: string) => void) => void;
+    on: (event: "change" | "add", handler: (path: string) => void) => void;
   };
 }
 
@@ -93,12 +93,17 @@ export function createEnvTypesPlugin(options: EnvTypesOptions = {}): EnvTypesPlu
     configureServer(server: DevServerLike) {
       if (!resolvedConfig) return;
       const envPath = resolve(resolveEnvDir(resolvedConfig), options.envFile ?? ".env");
+      // Vite's chokidar watcher tolerates non-existing paths; adding the path
+      // means we will be notified when the file is created later without
+      // emitting a "file not found" warning on the very first dev start.
       server.watcher.add(envPath);
-      server.watcher.on("change", (changed) => {
+      const handle = (changed: string) => {
         if (resolvedConfig && changed === envPath) {
           emit(options, resolvedConfig);
         }
-      });
+      };
+      server.watcher.on("change", handle);
+      server.watcher.on("add", handle);
     },
   };
 }
