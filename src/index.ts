@@ -16,6 +16,7 @@ export {
   detectViteMajor,
   resolvePrefixList,
   resolveEnvDir,
+  resolveEnvFiles,
 } from "./vite";
 
 /**

@@ -61,20 +61,54 @@ export interface EnvTypesPlugin {
   configureServer?: (server: DevServerLike) => void;
 }
 
-function emit(options: EnvTypesOptions, config: ResolvedViteConfigLike): string | null {
-  const envFile = options.envFile ?? ".env";
-  const outputFile = options.outputFile ?? "src/env.d.ts";
+/**
+ * Resolves the ordered list of env files that the plugin should read. Mirrors
+ * Vite's `loadEnv` priority: `.env`, `.env.local`, `.env.{mode}`, `.env.{mode}.local`.
+ */
+export function resolveEnvFiles(
+  options: EnvTypesOptions,
+  config: ResolvedViteConfigLike
+): string[] {
   const envDir = resolveEnvDir(config);
-  const envPath = resolve(envDir, envFile);
+  if (!options.modeAware) {
+    return [resolve(envDir, options.envFile ?? ".env")];
+  }
+  const mode = options.mode ?? config.mode ?? "development";
+  return [
+    resolve(envDir, ".env"),
+    resolve(envDir, ".env.local"),
+    resolve(envDir, `.env.${mode}`),
+    resolve(envDir, `.env.${mode}.local`),
+  ];
+}
+
+function emit(options: EnvTypesOptions, config: ResolvedViteConfigLike): string[] {
+  const outputFile = options.outputFile ?? "src/env.d.ts";
   const outPath = resolve(config.root, outputFile);
   const prefixes = resolvePrefixList(options, config);
+  const envFiles = resolveEnvFiles(options, config);
 
-  if (!existsSync(envPath)) return null;
-  const content = readFileSync(envPath, "utf-8");
-  const keys = parseEnvKeysForPrefixes(content, prefixes);
-  const declaration = generateTypeDeclaration(keys);
+  const seenKeys = new Set<string>();
+  const orderedKeys: string[] = [];
+  const readFiles: string[] = [];
+
+  for (const envPath of envFiles) {
+    if (!existsSync(envPath)) continue;
+    readFiles.push(envPath);
+    const content = readFileSync(envPath, "utf-8");
+    const keys = parseEnvKeysForPrefixes(content, prefixes);
+    for (const key of keys) {
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        orderedKeys.push(key);
+      }
+    }
+  }
+
+  if (readFiles.length === 0) return [];
+  const declaration = generateTypeDeclaration(orderedKeys);
   writeFileSync(outPath, declaration, "utf-8");
-  return envPath;
+  return readFiles;
 }
 
 /**
@@ -92,13 +126,13 @@ export function createEnvTypesPlugin(options: EnvTypesOptions = {}): EnvTypesPlu
     },
     configureServer(server: DevServerLike) {
       if (!resolvedConfig) return;
-      const envPath = resolve(resolveEnvDir(resolvedConfig), options.envFile ?? ".env");
-      // Vite's chokidar watcher tolerates non-existing paths; adding the path
-      // means we will be notified when the file is created later without
+      const watched = new Set(resolveEnvFiles(options, resolvedConfig));
+      // Vite's chokidar watcher tolerates non-existing paths; adding the paths
+      // means we will be notified when files are created later without
       // emitting a "file not found" warning on the very first dev start.
-      server.watcher.add(envPath);
+      for (const path of watched) server.watcher.add(path);
       const handle = (changed: string) => {
-        if (resolvedConfig && changed === envPath) {
+        if (resolvedConfig && watched.has(changed)) {
           emit(options, resolvedConfig);
         }
       };

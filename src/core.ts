@@ -2,6 +2,17 @@ export interface EnvTypesOptions {
   envFile?: string;
   outputFile?: string;
   prefix?: string;
+  /**
+   * When true, the plugin reads `.env`, `.env.local`, `.env.{mode}` and
+   * `.env.{mode}.local` in the same priority order as Vite's `loadEnv`.
+   * Defaults to false to preserve previous single-file behaviour.
+   */
+  modeAware?: boolean;
+  /**
+   * Forces a specific mode to be used when `modeAware` is true. When omitted,
+   * the plugin uses `config.mode` from the resolved Vite config.
+   */
+  mode?: string;
 }
 
 export function parseEnvKeys(content: string, prefix: string = "VITE_"): string[] {
