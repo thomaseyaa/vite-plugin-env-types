@@ -17,6 +17,7 @@ export {
   resolvePrefixList,
   resolveEnvDir,
   resolveEnvFiles,
+  aggregateEnvKeys,
 } from "./vite";
 
 /**

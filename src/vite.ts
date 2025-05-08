@@ -82,31 +82,43 @@ export function resolveEnvFiles(
   ];
 }
 
-function emit(options: EnvTypesOptions, config: ResolvedViteConfigLike): string[] {
-  const outputFile = options.outputFile ?? "src/env.d.ts";
-  const outPath = resolve(config.root, outputFile);
-  const prefixes = resolvePrefixList(options, config);
-  const envFiles = resolveEnvFiles(options, config);
-
-  const seenKeys = new Set<string>();
-  const orderedKeys: string[] = [];
+/**
+ * Reads each candidate env file, parses VITE keys and merges them in priority
+ * order, deduplicating while preserving first-seen ordering.
+ */
+export function aggregateEnvKeys(envFiles: string[], prefixes: string[]): {
+  keys: string[];
+  readFiles: string[];
+} {
+  const seen = new Set<string>();
+  const keys: string[] = [];
   const readFiles: string[] = [];
 
   for (const envPath of envFiles) {
     if (!existsSync(envPath)) continue;
     readFiles.push(envPath);
     const content = readFileSync(envPath, "utf-8");
-    const keys = parseEnvKeysForPrefixes(content, prefixes);
-    for (const key of keys) {
-      if (!seenKeys.has(key)) {
-        seenKeys.add(key);
-        orderedKeys.push(key);
+    for (const key of parseEnvKeysForPrefixes(content, prefixes)) {
+      if (!seen.has(key)) {
+        seen.add(key);
+        keys.push(key);
       }
     }
   }
 
+  return { keys, readFiles };
+}
+
+function emit(options: EnvTypesOptions, config: ResolvedViteConfigLike): string[] {
+  const outputFile = options.outputFile ?? "src/env.d.ts";
+  const outPath = resolve(config.root, outputFile);
+  const prefixes = resolvePrefixList(options, config);
+  const envFiles = resolveEnvFiles(options, config);
+
+  const { keys, readFiles } = aggregateEnvKeys(envFiles, prefixes);
   if (readFiles.length === 0) return [];
-  const declaration = generateTypeDeclaration(orderedKeys);
+
+  const declaration = generateTypeDeclaration(keys);
   writeFileSync(outPath, declaration, "utf-8");
   return readFiles;
 }
