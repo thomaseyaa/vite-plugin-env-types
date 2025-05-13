@@ -1,6 +1,11 @@
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import { resolve } from "path";
-import { EnvTypesOptions, generateTypeDeclaration, parseEnvKeysForPrefixes } from "./core";
+import {
+  EnvTypesOptions,
+  KeyMetadata,
+  generateTypeDeclaration,
+  parseEnvKeysForPrefixes,
+} from "./core";
 
 /**
  * Minimal shape of Vite's ResolvedConfig that the plugin relies on.
@@ -84,18 +89,23 @@ export function resolveEnvFiles(
 
 /**
  * Reads each candidate env file, parses VITE keys and merges them in priority
- * order, deduplicating while preserving first-seen ordering.
+ * order, deduplicating while preserving first-seen ordering. Tracks per-key
+ * metadata indicating whether the key was present in every env file actually
+ * read (used to decide between `string` and `string | undefined` in the
+ * generated declaration).
  */
 export function aggregateEnvKeys(envFiles: string[], prefixes: string[]): {
   keys: string[];
   readFiles: string[];
+  metadata: Record<string, KeyMetadata>;
 } {
   const seen = new Set<string>();
   const keys: string[] = [];
   const readFiles: string[] = [];
+  const presence: Record<string, Set<number>> = {};
 
-  for (const envPath of envFiles) {
-    if (!existsSync(envPath)) continue;
+  envFiles.forEach((envPath, index) => {
+    if (!existsSync(envPath)) return;
     readFiles.push(envPath);
     const content = readFileSync(envPath, "utf-8");
     for (const key of parseEnvKeysForPrefixes(content, prefixes)) {
@@ -103,10 +113,23 @@ export function aggregateEnvKeys(envFiles: string[], prefixes: string[]): {
         seen.add(key);
         keys.push(key);
       }
+      if (!presence[key]) presence[key] = new Set();
+      presence[key].add(index);
     }
+  });
+
+  const readIndexes = envFiles
+    .map((path, index) => (readFiles.includes(path) ? index : -1))
+    .filter((i) => i >= 0);
+
+  const metadata: Record<string, KeyMetadata> = {};
+  for (const key of keys) {
+    metadata[key] = {
+      required: readIndexes.every((i) => presence[key].has(i)),
+    };
   }
 
-  return { keys, readFiles };
+  return { keys, readFiles, metadata };
 }
 
 function emit(options: EnvTypesOptions, config: ResolvedViteConfigLike): string[] {
@@ -115,10 +138,10 @@ function emit(options: EnvTypesOptions, config: ResolvedViteConfigLike): string[
   const prefixes = resolvePrefixList(options, config);
   const envFiles = resolveEnvFiles(options, config);
 
-  const { keys, readFiles } = aggregateEnvKeys(envFiles, prefixes);
+  const { keys, readFiles, metadata } = aggregateEnvKeys(envFiles, prefixes);
   if (readFiles.length === 0) return [];
 
-  const declaration = generateTypeDeclaration(keys);
+  const declaration = generateTypeDeclaration(keys, metadata);
   writeFileSync(outPath, declaration, "utf-8");
   return readFiles;
 }

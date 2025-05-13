@@ -45,7 +45,7 @@ describe("resolveEnvFiles", () => {
 });
 
 describe("layered env file merging", () => {
-  it("merges keys across .env, .env.local and .env.{mode}", () => {
+  it("marks keys as optional when not present in every read file", () => {
     writeFileSync(join(workdir, ".env"), "VITE_A=base\nVITE_B=base\n");
     writeFileSync(join(workdir, ".env.local"), "VITE_C=local\n");
     writeFileSync(join(workdir, ".env.production"), "VITE_D=prod\n");
@@ -58,10 +58,24 @@ describe("layered env file merging", () => {
     });
 
     const decl = readFileSync(join(workdir, "env.d.ts"), "utf-8");
-    expect(decl).toContain("readonly VITE_A: string;");
-    expect(decl).toContain("readonly VITE_B: string;");
-    expect(decl).toContain("readonly VITE_C: string;");
-    expect(decl).toContain("readonly VITE_D: string;");
+    // VITE_A and VITE_B only live in .env (not in .env.local or .env.production),
+    // so they become optional in the merged declaration.
+    expect(decl).toContain("readonly VITE_A: string | undefined;");
+    expect(decl).toContain("readonly VITE_B: string | undefined;");
+    expect(decl).toContain("readonly VITE_C: string | undefined;");
+    expect(decl).toContain("readonly VITE_D: string | undefined;");
+  });
+
+  it("keeps keys required when they exist in every read file", () => {
+    writeFileSync(join(workdir, ".env"), "VITE_SHARED=base\n");
+    writeFileSync(join(workdir, ".env.local"), "VITE_SHARED=local\n");
+
+    const plugin = createEnvTypesPlugin({ outputFile: "env.d.ts", modeAware: true });
+    plugin.configResolved({ root: workdir, mode: "development", command: "serve" });
+
+    const decl = readFileSync(join(workdir, "env.d.ts"), "utf-8");
+    expect(decl).toContain("readonly VITE_SHARED: string;");
+    expect(decl).not.toContain("VITE_SHARED: string | undefined");
   });
 
   it("does not duplicate keys when the same key appears in several files", () => {
@@ -72,7 +86,7 @@ describe("layered env file merging", () => {
     plugin.configResolved({ root: workdir, mode: "development", command: "serve" });
 
     const decl = readFileSync(join(workdir, "env.d.ts"), "utf-8");
-    const occurrences = (decl.match(/readonly VITE_A: string;/g) ?? []).length;
+    const occurrences = (decl.match(/readonly VITE_A:/g) ?? []).length;
     expect(occurrences).toBe(1);
   });
 });

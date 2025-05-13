@@ -33,12 +33,27 @@ export function parseEnvKeysForPrefixes(content: string, prefixes: string[]): st
     .filter((key) => prefixes.some((p) => key.startsWith(p)));
 }
 
-export function generateTypeDeclaration(keys: string[]): string {
+export interface KeyMetadata {
+  /** Whether the key was found in every env file that was actually read. */
+  required: boolean;
+}
+
+export function generateTypeDeclaration(
+  keys: string[],
+  metadata: Record<string, KeyMetadata> = {}
+): string {
   if (keys.length === 0) {
     return `/// <reference types="vite/client" />\n\ninterface ImportMetaEnv {\n  // No VITE_ variables found\n}\n\ninterface ImportMeta {\n  readonly env: ImportMetaEnv;\n}\n`;
   }
 
-  const entries = keys.map((key) => `  readonly ${key}: string;`).join("\n");
+  const entries = keys
+    .map((key) => {
+      const required = metadata[key]?.required ?? true;
+      return required
+        ? `  readonly ${key}: string;`
+        : `  readonly ${key}: string | undefined;`;
+    })
+    .join("\n");
 
   return `/// <reference types="vite/client" />\n\ninterface ImportMetaEnv {\n${entries}\n}\n\ninterface ImportMeta {\n  readonly env: ImportMetaEnv;\n}\n`;
 }
