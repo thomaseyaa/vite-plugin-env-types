@@ -89,4 +89,28 @@ describe("layered env file merging", () => {
     const occurrences = (decl.match(/readonly VITE_A:/g) ?? []).length;
     expect(occurrences).toBe(1);
   });
+
+  it("respects .env.{mode}.local priority by including its keys", () => {
+    writeFileSync(join(workdir, ".env"), "VITE_BASE=base\n");
+    writeFileSync(join(workdir, ".env.production.local"), "VITE_SECRET=prod-secret\n");
+
+    const plugin = createEnvTypesPlugin({ outputFile: "env.d.ts", modeAware: true });
+    plugin.configResolved({ root: workdir, mode: "production", command: "build" });
+
+    const decl = readFileSync(join(workdir, "env.d.ts"), "utf-8");
+    expect(decl).toContain("readonly VITE_BASE:");
+    expect(decl).toContain("readonly VITE_SECRET:");
+  });
+
+  it("does not pull keys from .env.{mode} when in another mode", () => {
+    writeFileSync(join(workdir, ".env"), "VITE_BASE=base\n");
+    writeFileSync(join(workdir, ".env.production"), "VITE_PROD_ONLY=1\n");
+
+    const plugin = createEnvTypesPlugin({ outputFile: "env.d.ts", modeAware: true });
+    plugin.configResolved({ root: workdir, mode: "development", command: "serve" });
+
+    const decl = readFileSync(join(workdir, "env.d.ts"), "utf-8");
+    expect(decl).toContain("readonly VITE_BASE:");
+    expect(decl).not.toContain("VITE_PROD_ONLY");
+  });
 });
