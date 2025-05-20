@@ -55,8 +55,25 @@ envTypes({
   envFile: ".env.local",        // default: ".env"
   outputFile: "src/env.d.ts",   // default: "src/env.d.ts"
   prefix: "NEXT_PUBLIC_",       // default: "VITE_"
+  modeAware: true,              // default: false — read .env, .env.local, .env.{mode}
+  mode: "production",           // optional — force a specific mode
 });
 ```
+
+### Mode-aware mode
+
+When `modeAware` is `true` the plugin reads the same set of files as
+`loadEnv` from Vite, in the same priority order:
+
+1. `.env`
+2. `.env.local`
+3. `.env.{mode}`
+4. `.env.{mode}.local`
+
+Keys that are present in every file that gets read are typed as `string`.
+Keys that only appear in some of them are typed as `string | undefined`,
+so consumers cannot accidentally rely on a variable that is only defined
+in one environment.
 
 ## License
 
