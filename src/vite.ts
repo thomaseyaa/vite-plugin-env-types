@@ -142,6 +142,13 @@ function emit(options: EnvTypesOptions, config: ResolvedViteConfigLike): string[
   if (readFiles.length === 0) return [];
 
   const declaration = generateTypeDeclaration(keys, metadata);
+  // Avoid rewriting the file when its content is already up to date. Vite
+  // can call configResolved more than once during environment switches; a
+  // no-op write was previously triggering downstream watchers in editors.
+  if (existsSync(outPath)) {
+    const current = readFileSync(outPath, "utf-8");
+    if (current === declaration) return readFiles;
+  }
   writeFileSync(outPath, declaration, "utf-8");
   return readFiles;
 }
