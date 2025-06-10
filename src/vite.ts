@@ -132,25 +132,35 @@ export function aggregateEnvKeys(envFiles: string[], prefixes: string[]): {
   return { keys, readFiles, metadata };
 }
 
-function emit(options: EnvTypesOptions, config: ResolvedViteConfigLike): string[] {
+/**
+ * Generates the declaration for the resolved Vite config and writes it to
+ * disk, returning the new declaration content. When the in-memory cache
+ * matches the freshly computed content, the on-disk write is skipped.
+ */
+function emitWithCache(
+  options: EnvTypesOptions,
+  config: ResolvedViteConfigLike,
+  cached: string | null
+): string | null {
   const outputFile = options.outputFile ?? "src/env.d.ts";
   const outPath = resolve(config.root, outputFile);
   const prefixes = resolvePrefixList(options, config);
   const envFiles = resolveEnvFiles(options, config);
 
   const { keys, readFiles, metadata } = aggregateEnvKeys(envFiles, prefixes);
-  if (readFiles.length === 0) return [];
+  if (readFiles.length === 0) return cached;
 
   const declaration = generateTypeDeclaration(keys, metadata);
-  // Avoid rewriting the file when its content is already up to date. Vite
-  // can call configResolved more than once during environment switches; a
-  // no-op write was previously triggering downstream watchers in editors.
+  // The cache lets us skip the existsSync + readFileSync round trip when the
+  // plugin is invoked repeatedly within a single dev server session, which
+  // is common during HMR.
+  if (cached === declaration && existsSync(outPath)) return cached;
   if (existsSync(outPath)) {
     const current = readFileSync(outPath, "utf-8");
-    if (current === declaration) return readFiles;
+    if (current === declaration) return declaration;
   }
   writeFileSync(outPath, declaration, "utf-8");
-  return readFiles;
+  return declaration;
 }
 
 /**
@@ -159,12 +169,13 @@ function emit(options: EnvTypesOptions, config: ResolvedViteConfigLike): string[
  */
 export function createEnvTypesPlugin(options: EnvTypesOptions = {}): EnvTypesPlugin {
   let resolvedConfig: ResolvedViteConfigLike | null = null;
+  let lastDeclaration: string | null = null;
 
   return {
     name: "vite-plugin-env-types",
     configResolved(config: ResolvedViteConfigLike) {
       resolvedConfig = config;
-      emit(options, config);
+      lastDeclaration = emitWithCache(options, config, lastDeclaration);
     },
     configureServer(server: DevServerLike) {
       if (!resolvedConfig) return;
@@ -175,7 +186,7 @@ export function createEnvTypesPlugin(options: EnvTypesOptions = {}): EnvTypesPlu
       for (const path of watched) server.watcher.add(path);
       const handle = (changed: string) => {
         if (resolvedConfig && watched.has(changed)) {
-          emit(options, resolvedConfig);
+          lastDeclaration = emitWithCache(options, resolvedConfig, lastDeclaration);
         }
       };
       server.watcher.on("change", handle);
