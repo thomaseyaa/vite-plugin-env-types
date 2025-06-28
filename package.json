@@ -34,10 +34,10 @@
     "vite": ">=5.0.0 <8.0.0"
   },
   "devDependencies": {
-    "@types/node": "18.19.26",
+    "@types/node": "20.19.0",
     "tsup": "8.0.2",
-    "typescript": "5.4.3",
-    "vite": "6.2.6",
-    "vitest": "1.4.0"
+    "typescript": "5.8.3",
+    "vite": "7.0.0",
+    "vitest": "3.2.4"
   }
 }
