@@ -22,6 +22,16 @@ describe("Vite plugin shape", () => {
     expect(typeof plugin.configResolved).toBe("function");
   });
 
+  it("plugin object satisfies the minimal Vite 7 Plugin shape", () => {
+    const plugin = envTypesPlugin();
+    // We assert on the duck-typed surface that Vite 7 introspects, without
+    // depending on the full `Plugin` type which changes between majors.
+    expect(plugin).toMatchObject({
+      name: expect.any(String),
+      configResolved: expect.any(Function),
+    });
+  });
+
   it("loadEnv keys match what the plugin emits", () => {
     writeFileSync(join(workdir, ".env"), "VITE_API=https://api.example.com\nSECRET=hidden\n");
     const envFromVite = loadEnv("development", workdir, "VITE_");
