@@ -26,6 +26,16 @@ describe("parseEnvKeys", () => {
     const content = "SECRET=hidden\nDB_URL=postgres://";
     expect(parseEnvKeys(content)).toEqual([]);
   });
+
+  it("strips a leading UTF-8 BOM before matching", () => {
+    const content = "﻿VITE_A=1\nVITE_B=2";
+    expect(parseEnvKeys(content)).toEqual(["VITE_A", "VITE_B"]);
+  });
+
+  it("normalizes CRLF line endings", () => {
+    const content = "VITE_A=1\r\nVITE_B=2\r\n";
+    expect(parseEnvKeys(content)).toEqual(["VITE_A", "VITE_B"]);
+  });
 });
 
 describe("generateTypeDeclaration", () => {

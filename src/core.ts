@@ -15,8 +15,18 @@ export interface EnvTypesOptions {
   mode?: string;
 }
 
+/**
+ * Strips a leading UTF-8 byte order mark and normalizes Windows line endings.
+ * Env files committed from Windows editors frequently start with a BOM that
+ * breaks our prefix matching on the first key.
+ */
+function normalizeContent(content: string): string {
+  const stripped = content.charCodeAt(0) === 0xfeff ? content.slice(1) : content;
+  return stripped.replace(/\r\n/g, "\n");
+}
+
 export function parseEnvKeys(content: string, prefix: string = "VITE_"): string[] {
-  return content
+  return normalizeContent(content)
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith("#"))
@@ -25,7 +35,7 @@ export function parseEnvKeys(content: string, prefix: string = "VITE_"): string[
 }
 
 export function parseEnvKeysForPrefixes(content: string, prefixes: string[]): string[] {
-  return content
+  return normalizeContent(content)
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith("#"))
