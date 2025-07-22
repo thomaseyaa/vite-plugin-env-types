@@ -52,13 +52,17 @@ Only `VITE_` prefixed variables are included (Vite's default behavior).
 
 ```ts
 envTypes({
-  envFile: ".env.local",        // default: ".env"
-  outputFile: "src/env.d.ts",   // default: "src/env.d.ts"
-  prefix: "NEXT_PUBLIC_",       // default: "VITE_"
+  envFile: ".env.local",        // default: ".env" — resolved relative to envDir
+  outputFile: "src/env.d.ts",   // default: "src/env.d.ts" — resolved relative to config.root
+  prefix: "NEXT_PUBLIC_",       // default: read from config.envPrefix or "VITE_"
   modeAware: true,              // default: false — read .env, .env.local, .env.{mode}
   mode: "production",           // optional — force a specific mode
 });
 ```
+
+`envFile` is resolved against Vite's `envDir` (which defaults to the project root).
+`outputFile` is resolved against `config.root`, the Vite project root, so the
+default `src/env.d.ts` lands in `<root>/src/env.d.ts`.
 
 ### Mode-aware mode
 
