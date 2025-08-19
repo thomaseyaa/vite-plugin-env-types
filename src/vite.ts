@@ -1,5 +1,5 @@
-import { readFileSync, writeFileSync, existsSync } from "fs";
-import { resolve } from "path";
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "fs";
+import { dirname, resolve } from "path";
 import {
   EnvTypesOptions,
   KeyMetadata,
@@ -159,6 +159,8 @@ function emitWithCache(
     const current = readFileSync(outPath, "utf-8");
     if (current === declaration) return declaration;
   }
+  const outDir = dirname(outPath);
+  if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });
   writeFileSync(outPath, declaration, "utf-8");
   return declaration;
 }
