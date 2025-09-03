@@ -13,6 +13,12 @@ export interface EnvTypesOptions {
    * the plugin uses `config.mode` from the resolved Vite config.
    */
   mode?: string;
+  /**
+   * When set, the plugin emits a runtime zod schema alongside the type
+   * declaration. Pass an object with a `schemaFile` path to control the
+   * output location. Defaults to `src/env.schema.ts`.
+   */
+  zod?: boolean | { schemaFile?: string };
 }
 
 /**
