@@ -4,9 +4,11 @@ import { createEnvTypesPlugin, EnvTypesPlugin } from "./vite";
 
 export {
   EnvTypesOptions,
+  KeyMetadata,
   parseEnvKeys,
   parseEnvKeysForPrefixes,
   generateTypeDeclaration,
+  generateZodSchema,
 } from "./core";
 
 export {

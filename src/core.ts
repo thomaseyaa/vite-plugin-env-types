@@ -54,6 +54,23 @@ export interface KeyMetadata {
   required: boolean;
 }
 
+export function generateZodSchema(
+  keys: string[],
+  metadata: Record<string, KeyMetadata> = {}
+): string {
+  if (keys.length === 0) {
+    return `import { z } from "zod";\n\nexport const envSchema = z.object({});\nexport type Env = z.infer<typeof envSchema>;\n`;
+  }
+  const entries = keys
+    .map((key) => {
+      const required = metadata[key]?.required ?? true;
+      const base = "z.string()";
+      return required ? `  ${key}: ${base},` : `  ${key}: ${base}.optional(),`;
+    })
+    .join("\n");
+  return `import { z } from "zod";\n\nexport const envSchema = z.object({\n${entries}\n});\n\nexport type Env = z.infer<typeof envSchema>;\n`;
+}
+
 export function generateTypeDeclaration(
   keys: string[],
   metadata: Record<string, KeyMetadata> = {}
