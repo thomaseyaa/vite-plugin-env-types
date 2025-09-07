@@ -31,6 +31,50 @@ function normalizeContent(content: string): string {
   return stripped.replace(/\r\n/g, "\n");
 }
 
+export type InferredType = "string" | "number" | "boolean";
+
+export interface ParsedEntry {
+  key: string;
+  value: string;
+  inferred: InferredType;
+}
+
+const BOOLEAN_VALUES = new Set(["true", "false"]);
+
+export function inferType(value: string): InferredType {
+  if (value === "") return "string";
+  if (BOOLEAN_VALUES.has(value.toLowerCase())) return "boolean";
+  if (/^-?\d+(\.\d+)?$/.test(value)) return "number";
+  return "string";
+}
+
+export function parseEnvEntries(content: string, prefixes: string[]): ParsedEntry[] {
+  return normalizeContent(content)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"))
+    .map((line) => {
+      const idx = line.indexOf("=");
+      if (idx < 0) return null;
+      const key = line.slice(0, idx).trim();
+      const rawValue = line.slice(idx + 1).trim();
+      const value = unquote(rawValue);
+      return { key, value, inferred: inferType(value) };
+    })
+    .filter((entry): entry is ParsedEntry => entry !== null && prefixes.some((p) => entry.key.startsWith(p)));
+}
+
+function unquote(value: string): string {
+  if (value.length >= 2) {
+    const first = value[0];
+    const last = value[value.length - 1];
+    if ((first === '"' || first === "'") && first === last) {
+      return value.slice(1, -1);
+    }
+  }
+  return value;
+}
+
 export function parseEnvKeys(content: string, prefix: string = "VITE_"): string[] {
   return normalizeContent(content)
     .split("\n")
