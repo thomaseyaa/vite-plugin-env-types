@@ -96,6 +96,8 @@ export function parseEnvKeysForPrefixes(content: string, prefixes: string[]): st
 export interface KeyMetadata {
   /** Whether the key was found in every env file that was actually read. */
   required: boolean;
+  /** Best-effort inferred type, used to pick a zod base type. */
+  inferred?: InferredType;
 }
 
 export function generateZodSchema(
@@ -107,8 +109,20 @@ export function generateZodSchema(
   }
   const entries = keys
     .map((key) => {
-      const required = metadata[key]?.required ?? true;
-      const base = "z.string()";
+      const meta = metadata[key];
+      const required = meta?.required ?? true;
+      const inferred = meta?.inferred ?? "string";
+      let base: string;
+      switch (inferred) {
+        case "number":
+          base = "z.coerce.number()";
+          break;
+        case "boolean":
+          base = "z.coerce.boolean()";
+          break;
+        default:
+          base = "z.string()";
+      }
       return required ? `  ${key}: ${base},` : `  ${key}: ${base}.optional(),`;
     })
     .join("\n");

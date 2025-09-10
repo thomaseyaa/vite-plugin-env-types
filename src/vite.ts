@@ -4,7 +4,8 @@ import {
   EnvTypesOptions,
   KeyMetadata,
   generateTypeDeclaration,
-  parseEnvKeysForPrefixes,
+  generateZodSchema,
+  parseEnvEntries,
 } from "./core";
 
 /**
@@ -103,18 +104,23 @@ export function aggregateEnvKeys(envFiles: string[], prefixes: string[]): {
   const keys: string[] = [];
   const readFiles: string[] = [];
   const presence: Record<string, Set<number>> = {};
+  const inferred: Record<string, KeyMetadata["inferred"]> = {};
 
   envFiles.forEach((envPath, index) => {
     if (!existsSync(envPath)) return;
     readFiles.push(envPath);
     const content = readFileSync(envPath, "utf-8");
-    for (const key of parseEnvKeysForPrefixes(content, prefixes)) {
-      if (!seen.has(key)) {
-        seen.add(key);
-        keys.push(key);
+    for (const entry of parseEnvEntries(content, prefixes)) {
+      if (!seen.has(entry.key)) {
+        seen.add(entry.key);
+        keys.push(entry.key);
+        inferred[entry.key] = entry.inferred;
+      } else if (inferred[entry.key] && inferred[entry.key] !== entry.inferred) {
+        // Conflicting inferences across layers fall back to string.
+        inferred[entry.key] = "string";
       }
-      if (!presence[key]) presence[key] = new Set();
-      presence[key].add(index);
+      if (!presence[entry.key]) presence[entry.key] = new Set();
+      presence[entry.key].add(index);
     }
   });
 
@@ -126,6 +132,7 @@ export function aggregateEnvKeys(envFiles: string[], prefixes: string[]): {
   for (const key of keys) {
     metadata[key] = {
       required: readIndexes.every((i) => presence[key].has(i)),
+      inferred: inferred[key],
     };
   }
 
@@ -151,18 +158,30 @@ function emitWithCache(
   if (readFiles.length === 0) return cached;
 
   const declaration = generateTypeDeclaration(keys, metadata);
-  // The cache lets us skip the existsSync + readFileSync round trip when the
-  // plugin is invoked repeatedly within a single dev server session, which
-  // is common during HMR.
-  if (cached === declaration && existsSync(outPath)) return cached;
+  writeIfChanged(outPath, declaration, cached);
+
+  if (options.zod) {
+    const schemaFile =
+      typeof options.zod === "object" && options.zod.schemaFile
+        ? options.zod.schemaFile
+        : "src/env.schema.ts";
+    const schemaPath = resolve(config.root, schemaFile);
+    const schema = generateZodSchema(keys, metadata);
+    writeIfChanged(schemaPath, schema, null);
+  }
+
+  return declaration;
+}
+
+function writeIfChanged(outPath: string, content: string, cached: string | null): void {
+  if (cached === content && existsSync(outPath)) return;
   if (existsSync(outPath)) {
     const current = readFileSync(outPath, "utf-8");
-    if (current === declaration) return declaration;
+    if (current === content) return;
   }
   const outDir = dirname(outPath);
   if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });
-  writeFileSync(outPath, declaration, "utf-8");
-  return declaration;
+  writeFileSync(outPath, content, "utf-8");
 }
 
 /**
