@@ -76,21 +76,11 @@ function unquote(value: string): string {
 }
 
 export function parseEnvKeys(content: string, prefix: string = "VITE_"): string[] {
-  return normalizeContent(content)
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#"))
-    .map((line) => line.split("=")[0].trim())
-    .filter((key) => key.startsWith(prefix));
+  return parseEnvKeysForPrefixes(content, [prefix]);
 }
 
 export function parseEnvKeysForPrefixes(content: string, prefixes: string[]): string[] {
-  return normalizeContent(content)
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#"))
-    .map((line) => line.split("=")[0].trim())
-    .filter((key) => prefixes.some((p) => key.startsWith(p)));
+  return parseEnvEntries(content, prefixes).map((entry) => entry.key);
 }
 
 export interface KeyMetadata {
