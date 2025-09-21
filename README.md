@@ -79,6 +79,49 @@ Keys that only appear in some of them are typed as `string | undefined`,
 so consumers cannot accidentally rely on a variable that is only defined
 in one environment.
 
+### Zod schema
+
+When you pass `zod: true` the plugin emits a runtime schema next to the
+declaration file. The schema infers basic types from the values it sees:
+
+- numeric values become `z.coerce.number()`
+- `true` / `false` become `z.coerce.boolean()`
+- everything else stays `z.string()`
+
+```ts
+import envTypes from "vite-plugin-env-types";
+
+export default {
+  plugins: [
+    envTypes({
+      zod: true, // writes src/env.schema.ts
+    }),
+  ],
+};
+```
+
+```ts
+// src/env.schema.ts (generated)
+import { z } from "zod";
+
+export const envSchema = z.object({
+  VITE_PORT: z.coerce.number(),
+  VITE_DEBUG: z.coerce.boolean(),
+  VITE_API: z.string(),
+});
+
+export type Env = z.infer<typeof envSchema>;
+```
+
+You can then parse `import.meta.env` at boot time:
+
+```ts
+import { envSchema } from "./env.schema";
+const env = envSchema.parse(import.meta.env);
+```
+
+You can override the output path with `zod: { schemaFile: "env.zod.ts" }`.
+
 ## License
 
 MIT
