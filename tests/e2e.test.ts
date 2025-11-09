@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { createServer, loadEnv } from "vite";
+import { build, createServer, loadEnv } from "vite";
 import envTypesPlugin from "../src/index";
 
 let workdir: string;
@@ -59,5 +59,33 @@ describe("end-to-end: createServer", () => {
     } finally {
       await server.close();
     }
+  });
+});
+
+describe("end-to-end: build with modeAware", () => {
+  it("emits declaration on production build and merges .env.production keys", async () => {
+    writeFileSync(join(workdir, ".env"), "VITE_BASE=1\n");
+    writeFileSync(join(workdir, ".env.production"), "VITE_PROD_ONLY=2\n");
+    writeFileSync(join(workdir, "main.ts"), "console.log(import.meta.env.VITE_BASE);\n");
+
+    await build({
+      root: workdir,
+      logLevel: "silent",
+      build: {
+        write: false,
+        rollupOptions: { input: join(workdir, "main.ts") },
+      },
+      plugins: [
+        envTypesPlugin({
+          outputFile: "env.d.ts",
+          modeAware: true,
+        }),
+      ],
+      configFile: false,
+    });
+
+    const declaration = readFileSync(join(workdir, "env.d.ts"), "utf-8");
+    expect(declaration).toContain("readonly VITE_BASE:");
+    expect(declaration).toContain("readonly VITE_PROD_ONLY:");
   });
 });
