@@ -4,6 +4,7 @@ import { createEnvTypesPlugin, EnvTypesPlugin } from "./vite";
 
 export {
   EnvTypesOptions,
+  ZodEmissionOptions,
   KeyMetadata,
   InferredType,
   ParsedEntry,

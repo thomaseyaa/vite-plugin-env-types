@@ -1,11 +1,20 @@
+/**
+ * Configuration for the zod schema emitter. Use `true` to enable the default
+ * output path (`src/env.schema.ts`) or an object to customize the path.
+ */
+export type ZodEmissionOptions = true | { schemaFile?: string };
+
 export interface EnvTypesOptions {
+  /** Env file name relative to envDir. Defaults to `.env`. */
   envFile?: string;
+  /** Declaration file path relative to config.root. Defaults to `src/env.d.ts`. */
   outputFile?: string;
+  /** Single prefix to filter env keys. When omitted, uses `config.envPrefix` or `VITE_`. */
   prefix?: string;
   /**
    * When true, the plugin reads `.env`, `.env.local`, `.env.{mode}` and
    * `.env.{mode}.local` in the same priority order as Vite's `loadEnv`.
-   * Defaults to false to preserve previous single-file behaviour.
+   * Defaults to `false` to preserve single-file behaviour.
    */
   modeAware?: boolean;
   /**
@@ -15,10 +24,9 @@ export interface EnvTypesOptions {
   mode?: string;
   /**
    * When set, the plugin emits a runtime zod schema alongside the type
-   * declaration. Pass an object with a `schemaFile` path to control the
-   * output location. Defaults to `src/env.schema.ts`.
+   * declaration.
    */
-  zod?: boolean | { schemaFile?: string };
+  zod?: ZodEmissionOptions;
 }
 
 /**
