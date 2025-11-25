@@ -1,6 +1,6 @@
 {
   "name": "vite-plugin-env-types",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "description": "Vite plugin that generates TypeScript type declarations from your .env files",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -30,6 +30,9 @@
   ],
   "author": "Thomas Eyaa",
   "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
   "peerDependencies": {
     "vite": ">=5.0.0 <8.0.0"
   },
